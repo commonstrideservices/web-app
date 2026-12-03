@@ -1,11 +1,9 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { requireStaff } from '@/features/accounts/server/session-service'
 import { DirectoryPage } from '@/features/admin/components/directory-page'
 import { directoryUrl, type SearchParams } from '@/features/admin/directory'
 import { CompanyTable } from '@/features/crm/components/directory-tables'
+import { CrmDirectoryActions } from '@/features/crm/components/directory-actions'
 import { companyQuerySchema } from '@/features/crm/directory'
 import { listCompanies } from '@/features/crm/server/directory-service'
 
@@ -22,9 +20,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
     { label: 'Total companies', value: metrics.total },
     { label: 'Stale companies', value: metrics.stale },
     { label: 'Without contacts', value: metrics.withoutContacts },
-  ]} action={staff.role === 'admin' && <Button asChild size="lg">
-    <Link href={directoryUrl('/admin/companies/new', { from })}><Plus aria-hidden="true" /> Add company</Link>
-  </Button>}>
+  ]} action={staff.role === 'admin' && <CrmDirectoryActions section="companies" from={from} />}>
     <CompanyTable query={query} result={result} />
   </DirectoryPage>
 }

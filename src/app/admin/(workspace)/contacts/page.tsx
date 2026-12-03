@@ -1,11 +1,9 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { requireStaff } from '@/features/accounts/server/session-service'
 import { DirectoryPage } from '@/features/admin/components/directory-page'
 import { directoryUrl, type SearchParams } from '@/features/admin/directory'
 import { ContactTable } from '@/features/crm/components/directory-tables'
+import { CrmDirectoryActions } from '@/features/crm/components/directory-actions'
 import { contactQuerySchema } from '@/features/crm/directory'
 import { listContacts } from '@/features/crm/server/directory-service'
 
@@ -23,11 +21,8 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
     { label: 'Total contacts', value: metrics.total },
     { label: 'Stale contacts', value: metrics.stale },
     { label: 'Without email', value: metrics.withoutEmail },
-  ]} action={staff.role === 'admin' && <Button asChild size="lg">
-    <Link href={directoryUrl('/admin/contacts/new', { from, company: result.selectedCompany?.id })}>
-      <Plus aria-hidden="true" /> Add contact
-    </Link>
-  </Button>}>
+  ]} action={staff.role === 'admin' &&
+    <CrmDirectoryActions section="contacts" from={from} company={result.selectedCompany?.id} />}>
     <ContactTable pathname={pathname} query={query} result={result} />
   </DirectoryPage>
 }

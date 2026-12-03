@@ -13,7 +13,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-migrate.mjs",
     "db:migrate:check": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-migrate.mjs --dry-run",
-    "admin:setup": "node --env-file-if-exists=.env --env-file-if-exists=.env scripts/issue-admin-setup-code.mjs"
+    "admin:setup": "node --env-file-if-exists=.env --env-file-if-exists=.env scripts/issue-admin-setup-code.mjs",
+    "crm:import": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/crm-import.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -21,6 +22,7 @@
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "csv-parse": "6.1.0",
     "drizzle-orm": "^0.45.4",
     "html-to-text": "10.0.1",
     "imapflow": "2.12.2",

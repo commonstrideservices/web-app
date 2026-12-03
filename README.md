@@ -48,6 +48,18 @@ After deployment:
 
 Run the project's lint, typecheck, and build checks before deploying. Use the production verification steps above to check real collection after deployment.
 
+## CRM bulk import
+
+Administrators can open **Bulk upload** from Companies or Contacts. Download the CSV template, select or drop a CSV, and preview the counts and matches before importing. Add the two prepared CSVs together or one at a time.
+
+Use Node.js 22.18 or newer. Set `DATABASE_URL` for the intended database and keep the prepared `companies.csv` and `contacts.csv` in the same local directory. The default command checks for existing records and reports conflicts in a read-only transaction.
+
+```sh
+npm run crm:import -- --directory /path/to/prepared-csvs
+```
+
+Once the dry run is clear, add `--apply` to run the same checks and write the batch in one transaction. Use `--validate-only` to check the files without connecting to the database.
+
 ## Admin email
 
 1. Apply the email migrations and set `EMAIL_ENCRYPTION_KEY` in the server environment. Generate a key with `openssl rand -base64 32` and keep the same key across deploys. Replacing it requires re-entering each mailbox password.

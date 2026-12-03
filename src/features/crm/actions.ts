@@ -10,7 +10,9 @@ import {
   recordIdSchema, type CrmFormState,
 } from './model'
 import { findCompanyOptions } from './server/directory-service'
+import { runCrmUpload } from './server/import-service'
 import { saveCompany, saveContact } from './server/record-service'
+import type { CrmImportResult } from './import-format'
 
 function formValues(form: FormData, shape: Record<string, unknown>) {
   return Object.fromEntries(Object.keys(shape).map((key) => [key, form.get(key) ?? '']))
@@ -101,4 +103,23 @@ export async function searchCompanies(query: string) {
   if (!await getStaff()) return []
   const result = companySearchSchema.safeParse(query)
   return result.success ? findCompanyOptions(result.data) : []
+}
+
+export async function previewCrmImport(form: FormData): Promise<CrmImportResult> {
+  const staff = await getStaff()
+  if (staff?.role !== 'admin') return { status: 'error', message: denied.message }
+  return runCrmUpload(form, staff.id, false)
+}
+
+export async function applyCrmImport(form: FormData): Promise<CrmImportResult> {
+  const staff = await getStaff()
+  if (staff?.role !== 'admin') return { status: 'error', message: denied.message }
+  const result = await runCrmUpload(form, staff.id, true)
+  if (result.status === 'applied') {
+    revalidatePath('/admin/companies')
+    revalidatePath('/admin/companies/[id]', 'page')
+    revalidatePath('/admin/contacts')
+    revalidatePath('/admin/contacts/[id]', 'page')
+  }
+  return result
 }
