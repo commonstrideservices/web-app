@@ -5,20 +5,26 @@ import { Check, ChevronsUpDown, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { CrmServerAction } from '../crm-server-action'
+import { noCompanyFilterValue } from '../directory'
 import type { CompanyOption } from '../model'
 
 type SearchResult = { query: string; options: CompanyOption[]; error?: boolean }
+const noCompanyOption: CompanyOption = { id: noCompanyFilterValue, name: 'No Company', website: null, country: null }
 
-export function CompanyPicker({ name, id, initial, invalid, describedBy, placeholder = 'Find a company' }: {
+export function CompanyPicker({ name, id, initial, invalid, describedBy, placeholder = 'Find a company', includeNoCompany = false, initialNoCompany = false }: {
   name: string; id: string; initial?: CompanyOption; invalid?: boolean; describedBy?: string; placeholder?: string
+  includeNoCompany?: boolean; initialNoCompany?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
-  const [selected, setSelected] = useState(initial ?? null)
+  const [selected, setSelected] = useState(includeNoCompany && initialNoCompany ? noCompanyOption : initial ?? null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<SearchResult>()
   const search = query.trim()
-  const options = result?.query === search ? result.options : []
+  const options = [
+    ...(includeNoCompany && noCompanyOption.name.toLowerCase().includes(search.toLowerCase()) ? [noCompanyOption] : []),
+    ...(result?.query === search ? result.options : []),
+  ]
   const loading = result?.query !== search
 
   useEffect(() => {

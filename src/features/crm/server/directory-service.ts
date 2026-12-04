@@ -5,7 +5,7 @@ import { requireStaff } from '@/features/accounts/server/session-service'
 import { companies, contacts } from '@/lib/db/schema'
 import { getDatabase } from '@/lib/db/server'
 import { normalizeCountry, normalizeIndustry } from '../company-fields'
-import type { CompanyQuery, ContactQuery } from '../directory'
+import { noCompanyFilterValue, type CompanyQuery, type ContactQuery } from '../directory'
 
 function contains(column: SQLWrapper, value: string) {
   const escaped = value.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_')
@@ -116,9 +116,10 @@ export async function listContacts(query: ContactQuery, companyId?: string) {
   const stale = staleAt(contacts.updated_at, new Date().toISOString())
   const company = companyId ?? query.company
   const criteria = and(
-    company ? eq(contacts.company_id, company) : undefined,
+    company === noCompanyFilterValue ? isNull(contacts.company_id) : company ? eq(contacts.company_id, company) : undefined,
     query.q ? or(
       contains(contacts.name, query.q), contains(contacts.email, query.q),
+      contains(contacts.tag, query.q),
       companyId ? undefined : contains(companies.name, query.q),
     ) : undefined,
     query.affiliation ? eq(contacts.affiliation, query.affiliation) : undefined,
@@ -133,15 +134,16 @@ export async function listContacts(query: ContactQuery, companyId?: string) {
     db.select({ total: count(), stale: filteredCount(stale), withoutEmail: filteredCount(isNull(contacts.email)) })
       .from(contacts).where(companyId ? eq(contacts.company_id, companyId) : undefined),
     db.select({ total: count() }).from(contacts)
-      .innerJoin(companies, eq(companies.id, contacts.company_id)).where(criteria),
-    query.company && !companyId ? getCompanyOption(query.company) : undefined,
+      .leftJoin(companies, eq(companies.id, contacts.company_id)).where(criteria),
+    query.company && query.company !== noCompanyFilterValue && !companyId ? getCompanyOption(query.company) : undefined,
   ])
   const page = Math.min(query.page, Math.max(1, Math.ceil(total / query.size)))
   const rows = await db.select({
     id: contacts.id, name: contacts.name, email: contacts.email, affiliation: contacts.affiliation,
     companyId: companies.id, companyName: companies.name, updatedAt: contacts.updated_at,
+    tag: contacts.tag,
     jobTitle: sql<string | null>`${contacts.metadata}->>'jobTitle'`, stale,
-  }).from(contacts).innerJoin(companies, eq(companies.id, contacts.company_id)).where(criteria)
+  }).from(contacts).leftJoin(companies, eq(companies.id, contacts.company_id)).where(criteria)
     .orderBy(order(columns[query.sort], query.direction), asc(contacts.id))
     .limit(query.size).offset((page - 1) * query.size)
   return { rows, total, page, metrics, selectedCompany }
@@ -159,7 +161,7 @@ export async function getContact(id: string) {
   await requireStaff()
   const [record] = await getDatabase().select({
     record: contacts, company: companyOption, stale: staleAt(contacts.updated_at, new Date().toISOString()),
-  }).from(contacts).innerJoin(companies, eq(companies.id, contacts.company_id)).where(eq(contacts.id, id))
+  }).from(contacts).leftJoin(companies, eq(companies.id, contacts.company_id)).where(eq(contacts.id, id))
   return record
 }
 

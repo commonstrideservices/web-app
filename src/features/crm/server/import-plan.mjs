@@ -96,7 +96,7 @@ function matchingContact(incoming, existing) {
 }
 
 export function planImport(batch, existingCompanies, existingContacts) {
-  const plan = { companies: [], companyUpdates: [], contacts: [], companiesReused: 0, contactsReused: 0, conflicts: [] }
+  const plan = { companies: [], companyUpdates: [], contacts: [], contactTagUpdates: [], companiesReused: 0, contactsReused: 0, conflicts: [] }
   const companiesByName = groupBy(existingCompanies, (company) => nameKey(company.name))
   const contactsByCompany = groupBy(existingContacts.map((row) => ({ ...row, identity: contactIdentity(row) })), (row) => row.company_id)
   const selectedCompanies = new Map()
@@ -127,8 +127,8 @@ export function planImport(batch, existingCompanies, existingContacts) {
   }
 
   for (const contact of batch.contacts) {
-    const companyId = selectedCompanies.get(contact.companyKey)
-    if (!companyId) continue
+    const companyId = contact.companyKey ? selectedCompanies.get(contact.companyKey) : null
+    if (companyId === undefined) continue
     const existing = matchingContact(contact, contactsByCompany.get(companyId) ?? [])
     if (existing === null || (existing && matchedContacts.has(existing.id))) {
       plan.conflicts.push('Contact from source row ' + contact.sourceRow + ' has an ambiguous existing match.')
@@ -137,13 +137,16 @@ export function planImport(batch, existingCompanies, existingContacts) {
     if (existing) {
       matchedContacts.add(existing.id)
       plan.contactsReused++
+      if (contact.tag && !existing.tag) plan.contactTagUpdates.push({ id: existing.id, tag: contact.tag })
     } else {
       const metadata = {}
       if (contact.jobTitle) metadata.jobTitle = contact.jobTitle
       if (contact.phone) metadata.phone = contact.phone
+      if (contact.notes) metadata.notes = contact.notes
       if (contact.linkedIn) metadata.socials = { linkedIn: contact.linkedIn }
       plan.contacts.push({
         company_id: companyId, name: contact.name, email: contact.email ?? null,
+        tag: contact.tag ?? null,
         affiliation: contact.affiliation, metadata,
       })
     }

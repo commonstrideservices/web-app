@@ -64,7 +64,9 @@ export const companyFormSchema = z.object({
 })
 
 export const contactFormSchema = z.object({
-  companyId: z.uuid({ error: 'Choose a company.' }),
+  tag: optionalText(100).optional(),
+  companyId: z.union([z.uuid({ error: 'Choose an existing company.' }), z.literal('')])
+    .optional().transform((value) => value || null),
   name,
   email: crmEmailSchema,
   affiliation: z.enum(contactAffiliations),

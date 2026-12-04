@@ -2,7 +2,7 @@ import type { CompanyInput, ContactInput } from './model'
 
 export const contactCsvHeaders = [
   'Company Name', 'Full Name', 'Job Title', 'Location', 'Company Domain',
-  'LinkedIn Profile', 'Work Email', 'Mobile Phone Number',
+  'LinkedIn Profile', 'Work Email', 'Mobile Phone Number', 'Tag',
 ] as const
 
 export const uploadSizeLimit = 750 * 1024
@@ -27,6 +27,7 @@ export type CrmImportResult =
     companiesUpdated: number
     companiesMatched: number
     contactsAdded: number
+    contactsUpdated: number
     contactsMatched: number
     companiesWithNotes: number
     conflicts: string[]

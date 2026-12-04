@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { inArray, sql } from 'drizzle-orm'
+import { inArray, isNull, or, sql } from 'drizzle-orm'
 import { companies, contacts } from '../../../lib/db/schema.ts'
 import { nameKey, planImport } from './import-plan.mjs'
 
@@ -16,9 +16,13 @@ export async function importBatch(transaction, batch, apply, actorId = null) {
   const existingCompanies = (await transaction.select({
     id: companies.id, name: companies.name, website: companies.website, country: companies.country, metadata: companies.metadata,
   }).from(companies)).filter((company) => companyNames.has(nameKey(company.name)))
-  const existingContacts = existingCompanies.length ? await transaction.select({
-    id: contacts.id, company_id: contacts.company_id, name: contacts.name, email: contacts.email, metadata: contacts.metadata,
-  }).from(contacts).where(inArray(contacts.company_id, existingCompanies.map(({ id }) => id))) : []
+  const includesUnassigned = batch.contacts.some((contact) => !contact.companyKey)
+  const existingContacts = existingCompanies.length || includesUnassigned ? await transaction.select({
+    id: contacts.id, company_id: contacts.company_id, name: contacts.name, email: contacts.email, metadata: contacts.metadata, tag: contacts.tag,
+  }).from(contacts).where(or(
+    existingCompanies.length ? inArray(contacts.company_id, existingCompanies.map(({ id }) => id)) : undefined,
+    includesUnassigned ? isNull(contacts.company_id) : undefined,
+  )) : []
   const plan = planImport(batch, existingCompanies, existingContacts)
   if (!apply || plan.conflicts.length) return plan
 
@@ -37,6 +41,15 @@ export async function importBatch(transaction, batch, apply, actorId = null) {
   }
   for (let i = 0; i < plan.contacts.length; i += 250) {
     await transaction.insert(contacts).values(plan.contacts.slice(i, i + 250).map((row) => ({ ...row, created_by: actorId, updated_by: actorId })))
+  }
+  if (plan.contactTagUpdates.length) {
+    await transaction.execute(sql`
+      update ${contacts} as contact
+      set tag = source.tag, updated_at = clock_timestamp(), updated_by = ${actorId}
+      from jsonb_to_recordset(${JSON.stringify(plan.contactTagUpdates)}::jsonb)
+        as source(id uuid, tag text)
+      where contact.id = source.id
+    `)
   }
   return plan
 }

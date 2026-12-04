@@ -68,6 +68,7 @@ async function main() {
       companiesToInsert: plan.companies.length, companiesReused: plan.companiesReused,
       companiesToUpdate: plan.companyUpdates.length, contactsToInsert: plan.contacts.length,
       contactsReused: plan.contactsReused, conflicts: plan.conflicts,
+      contactTagsToUpdate: plan.contactTagUpdates.length,
     }, null, 2))
     if (plan.conflicts.length) process.exitCode = 1
   } finally {

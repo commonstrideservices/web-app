@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { DataTable, DirectoryFilter } from '@/features/admin/components/data-table'
 import { directoryUrl } from '@/features/admin/directory'
 import { normalizeCountry, normalizeIndustry } from '../company-fields'
-import { type CompanyQuery, type ContactQuery } from '../directory'
+import { noCompanyFilterValue, type CompanyQuery, type ContactQuery } from '../directory'
 import {
   companyRelationshipLabels, companyRelationships, contactAffiliationLabels, contactAffiliations,
 } from '../model'
@@ -54,9 +54,10 @@ export function ContactTable({ pathname, query, result, companyOnly = false, ret
       <Link className={linkClass} href={directoryUrl(`/admin/contacts/${row.id}`, { from })}>{row.name}</Link>
       {row.jobTitle && <span className="text-xs text-muted-foreground">{row.jobTitle}</span>}
     </div> },
-    { id: 'company', label: 'Company', sort: 'company', cell: (row: ContactRow) => (
+    { id: 'company', label: 'Company', sort: 'company', cell: (row: ContactRow) => row.companyId ? (
       <Link className={linkClass} href={directoryUrl(`/admin/companies/${row.companyId}`, { from })}>{row.companyName}</Link>
-    ) },
+    ) : <span className="text-muted-foreground">—</span> },
+    { id: 'tag', label: 'Tag', cell: (row: ContactRow) => row.tag ?? <span className="text-muted-foreground">—</span> },
     { id: 'affiliation', label: 'Affiliation', sort: 'affiliation', cell: (row: ContactRow) => contactAffiliationLabels[row.affiliation] },
     { id: 'email', label: 'Work email', sort: 'email', cell: (row: ContactRow) => row.email ?? '—' },
     { id: 'updated', label: 'Last updated', sort: 'updated', cell: (row: ContactRow) => <UpdatedDate timestamp={row.updatedAt} stale={row.stale} /> },
@@ -64,13 +65,14 @@ export function ContactTable({ pathname, query, result, companyOnly = false, ret
 
   return <DataTable pathname={pathname} label="Contacts" query={state}
     fixedQuery={returnTo ? { from: returnTo } : undefined}
-    searchPlaceholder={companyOnly ? 'Name or email' : 'Name, email, or company'}
+    searchPlaceholder={companyOnly ? 'Name, email, or tag' : 'Name, email, company, or tag'}
     rows={result.rows} total={result.total} columns={columns}
     emptyMessage={result.metrics.total ? 'No contacts match your search and filters.' : 'No contacts yet.'}
     filters={<>
       {!companyOnly && <div className="col-span-2 grid min-w-0 gap-1.5 text-sm font-medium sm:w-52">
         <label htmlFor="directory-company">Company</label>
-        <CompanyPicker id="directory-company" name="company" placeholder="All companies" initial={result.selectedCompany} />
+        <CompanyPicker id="directory-company" name="company" placeholder="All companies" initial={result.selectedCompany}
+          includeNoCompany initialNoCompany={query.company === noCompanyFilterValue} />
       </div>}
       <DirectoryFilter name="affiliation" label="Affiliation" value={query.affiliation}
         options={contactAffiliations.map((value) => ({ value, label: contactAffiliationLabels[value] }))} />

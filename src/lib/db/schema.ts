@@ -96,7 +96,8 @@ export const companies = appPrivate.table('companies', {
 
 export const contacts = appPrivate.table('contacts', {
   id: uuid('id').defaultRandom().primaryKey(),
-  company_id: uuid('company_id').notNull(),
+  tag: text('tag'),
+  company_id: uuid('company_id'),
   name: text('name').notNull(),
   email: text('email'),
   affiliation: text('affiliation').$type<ContactAffiliation>().notNull().default('unknown'),

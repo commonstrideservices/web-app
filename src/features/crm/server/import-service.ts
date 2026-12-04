@@ -38,6 +38,7 @@ export async function runCrmUpload(form: FormData, staffId: string, apply: boole
       companiesUpdated: plan.companyUpdates.length,
       companiesMatched: plan.companiesReused,
       contactsAdded: plan.contacts.length,
+      contactsUpdated: plan.contactTagUpdates.length,
       contactsMatched: plan.contactsReused,
       companiesWithNotes: batch.companies.filter((company) => Boolean(company.notes)).length,
       conflicts: plan.conflicts.slice(0, 15),

@@ -25,10 +25,12 @@ export default async function ContactPage({ params, searchParams }: {
   if (!contact) notFound()
 
   const { record, company, stale } = contact
-  const parentPath = `/admin/companies/${company.id}`
+  const parentPath = company ? `/admin/companies/${company.id}` : null
   const from = directoryReturn(search.from, '/admin/contacts')
   const fromCompany = from.startsWith('/admin/companies/')
-  const companyLink = from.split('?')[0] === parentPath ? from : fromCompany ? parentPath : directoryUrl(parentPath, { from })
+  const companyLink = parentPath
+    ? from.split('?')[0] === parentPath ? from : fromCompany ? parentPath : directoryUrl(parentPath, { from })
+    : null
   const details = contactMetadataSchema.parse(record.metadata)
   const pathname = `/admin/contacts/${record.id}`
 
@@ -38,15 +40,16 @@ export default async function ContactPage({ params, searchParams }: {
       action={staff.role === 'admin' && <Button asChild variant="outline">
         <Link href={directoryUrl(pathname + '/edit', { from })}><Pencil aria-hidden="true" /> Edit contact</Link>
       </Button>}>
-      <Link href={companyLink}
+      {company && companyLink ? <Link href={companyLink}
         className={`flex min-h-8 w-fit min-w-0 items-center gap-2 ${recordLinkClass}`}>
         <Building2 aria-hidden="true" className="size-4 shrink-0" /><span className="wrap-anywhere">{company.name}</span>
-      </Link>
+      </Link> : <p className="text-sm text-muted-foreground">—</p>}
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <span>Last updated</span><UpdatedDate timestamp={record.updated_at} stale={stale} detailed />
       </div>
     </RecordHeader>
     <RecordDetails title="Contact information" fields={[
+      ['Tag', record.tag],
       ['Affiliation', contactAffiliationLabels[record.affiliation]], ['Preferred first name', details.preferredName],
       ['Job title', details.jobTitle], ['Department', details.department], ['Work email', mailLink(record.email)],
       ['Phone', details.phone], ['LinkedIn', webLink(details.socials?.linkedIn, 'View LinkedIn profile')],

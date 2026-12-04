@@ -4,24 +4,29 @@ import { parse } from 'csv-parse/sync'
 import { contactIdentity, nameKey, websiteDomain } from './import-plan.mjs'
 
 const companyHeaders = ['company_key', 'name', 'website', 'city', 'region', 'country', 'relationship', 'notes']
-const contactHeaders = ['source_row', 'company_key', 'name', 'job_title', 'email', 'phone', 'linked_in', 'affiliation']
+const contactHeaders = ['source_row', 'company_key', 'name', 'job_title', 'email', 'phone', 'linked_in', 'affiliation', 'tag']
 
 export class ImportInputError extends Error {}
 
-function readCsv(content, filename, expectedHeaders, maxRows = Infinity) {
+function readCsv(content, filename, expectedHeaders, maxRows = Infinity, allowEmpty = false, optionalHeaders = []) {
   try {
+    let hasHeaders = false
     const records = parse(content, {
       bom: true,
       skip_empty_lines: true,
       columns(headers) {
-        if (headers.length !== expectedHeaders.length || !expectedHeaders.every((key) => headers.includes(key))) {
+        const normalized = headers.map((header) => header === 'Niche' && expectedHeaders.includes('Tag') ? 'Tag' : header)
+        if (new Set(normalized).size !== normalized.length ||
+            normalized.some((header) => !expectedHeaders.includes(header)) ||
+            expectedHeaders.some((key) => !optionalHeaders.includes(key) && !normalized.includes(key))) {
           throw new ImportInputError(filename + ' has unexpected column names.')
         }
-        return headers
+        hasHeaders = true
+        return normalized
       },
     })
     if (records.length > maxRows) throw new ImportInputError(filename + ' has more than ' + maxRows.toLocaleString('en-PH') + ' data rows.')
-    if (!records.length) throw new ImportInputError(filename + ' has no data rows.')
+    if (!records.length && (!allowEmpty || !hasHeaders)) throw new ImportInputError(filename + ' has no data rows.')
     return records
   } catch (error) {
     if (error instanceof ImportInputError) throw error
@@ -41,8 +46,8 @@ function parseFields(schema, row, label) {
 
 /** @returns {import('../import-format').CrmImportBatch} */
 export function readPreparedBatch(companyCsv, contactCsv, settings) {
-  const companyRows = readCsv(companyCsv, 'companies.csv', companyHeaders, settings.maxRows)
-  const contactRows = readCsv(contactCsv, 'contacts.csv', contactHeaders, settings.maxRows)
+  const companyRows = readCsv(companyCsv, 'companies.csv', companyHeaders, settings.maxRows, true)
+  const contactRows = readCsv(contactCsv, 'contacts.csv', contactHeaders, settings.maxRows, false, ['tag'])
   return readBatchRows(companyRows, contactRows, settings)
 }
 
@@ -73,10 +78,10 @@ function readBatchRows(companyRows, contactRows, { companyFormSchema, contactFor
     sourceRows.add(sourceRow)
     const label = 'Contact from source row ' + sourceRow
     const companyKey = row.company_key.trim()
-    if (!companyKeys.has(companyKey)) throw new ImportInputError(label + ' refers to an unknown company_key.')
+    if (companyKey && !companyKeys.has(companyKey)) throw new ImportInputError(label + ' refers to an unknown company_key.')
     const fields = parseFields(contactFormSchema, {
       ...row,
-      companyId: '00000000-0000-4000-8000-000000000000',
+      companyId: companyKey ? '00000000-0000-4000-8000-000000000000' : '',
       jobTitle: row.job_title,
       linkedIn: row.linked_in,
     }, label)
@@ -126,7 +131,8 @@ function cleanPhone(value) {
 /** @returns {import('../import-format').CrmImportBatch} */
 export function readContactCsv(csv, headers, settings) {
   const { companyFormSchema, contactFormSchema, countrySuggestions, normalizeCountry } = settings
-  const source = readCsv(csv, 'The upload', headers, settings.maxRows)
+  const expectedHeaders = headers.includes('Tag') ? headers : [...headers, 'Tag']
+  const source = readCsv(csv, 'The upload', expectedHeaders, settings.maxRows, false, ['Tag'])
   const byCompany = new Map()
   const namesByDomain = new Map()
   const countryNames = new Set(countrySuggestions)
@@ -134,14 +140,14 @@ export function readContactCsv(csv, headers, settings) {
   for (const [index, record] of source.entries()) {
     const sourceRow = String(index + 2)
     const [companyName, fullName, jobTitle, location, domain, linkedIn, email, phone] =
-      headers.map((header) => cleanText(record[header]))
-    if (!headers.some((header) => record[header].trim())) continue
+      headers.filter((header) => header !== 'Tag').map((header) => cleanText(record[header] ?? ''))
+    if (!expectedHeaders.some((header) => record[header]?.trim())) continue
     const prefix = 'CSV row ' + sourceRow
-    const name = cleanName(companyName) || 'Unknown Company'
+    const name = cleanName(companyName)
     const companyKey = nameKey(name)
     let contactName = cleanName(fullName)
-    if (!contactName || !jobTitle || !location) {
-      throw new ImportInputError(prefix + ' needs a full name, job title, and location.')
+    if (!contactName) {
+      throw new ImportInputError(prefix + ' needs a full name.')
     }
     const notes = []
     if (/(?:<[^>]*>|\/[a-z]+>|[\uFFFD])/iu.test(contactName)) {
@@ -176,6 +182,7 @@ export function readContactCsv(csv, headers, settings) {
       name, host, website, location, notes,
       contact: {
         source_row: sourceRow, company_key: companyKey, name: contactName, job_title: jobTitle,
+        tag: cleanText(record.Tag ?? ''),
         email: workEmail.success ? workEmail.data ?? '' : '',
         phone: mobile, linked_in: profile.success ? profile.data ?? '' : '', affiliation: 'unknown',
       },
@@ -192,9 +199,18 @@ export function readContactCsv(csv, headers, settings) {
     const notes = members.flatMap((row) => row.notes)
     for (const row of members) {
       if (row.host && !domains.has(row.host)) domains.set(row.host, row.website)
-      addGroup(locations, nameKey(row.location), row)
+      if (row.location) addGroup(locations, nameKey(row.location), row)
       if (row.contact.email) addGroup(emails, row.contact.email, row.contact)
       contacts.push(row.contact)
+    }
+    if (!companyKey) {
+      for (const row of members) {
+        row.contact.notes = [
+          row.location ? 'Location from CSV: ' + row.location : '',
+          ...row.notes,
+        ].filter(Boolean).join('\n')
+      }
+      continue
     }
     const [website = '', ...alternates] = domains.values()
     if (alternates.length) notes.push('Alternate company websites from the CSV: ' + alternates.join(', '))
@@ -203,8 +219,9 @@ export function readContactCsv(csv, headers, settings) {
       if (others.length) notes.push('Website ' + url + ' also appears under ' + others.join(', ') + ' in the CSV.')
     }
 
-    const location = locations.size === 1 ? structuredLocation(members[0].location, countryNames, normalizeCountry) : {}
-    if (!location.city) {
+    const sourceLocation = locations.size === 1 ? locations.values().next().value[0].location : ''
+    const location = sourceLocation ? structuredLocation(sourceLocation, countryNames, normalizeCountry) : {}
+    if (locations.size && !location.city) {
       notes.push('Company location from the CSV needs verification.')
       for (const members of locations.values()) {
         notes.push(members[0].location + ' (CSV rows ' + members.map((row) => row.contact.source_row).join(', ') + ')')

@@ -18,7 +18,7 @@ async function identifyCsv(file: File): Promise<SelectedCsv> {
   if (filename === 'companies.csv' || filename === 'contacts.csv') {
     const [line] = (await file.slice(0, 1024).text()).split(/[\r\n]/u, 1)
     const headers = line.split(',').map((field) => field.trim().replace(/^"|"$/gu, ''))
-    if (!contactCsvHeaders.every((header) => headers.includes(header))) return { file, kind: filename }
+    if (!contactCsvHeaders.filter((header) => header !== 'Tag').every((header) => headers.includes(header))) return { file, kind: filename }
   }
   return { file, kind: 'combined' }
 }
@@ -28,12 +28,13 @@ function ImportSummary({ result }: { result: Exclude<CrmImportResult, { status: 
   const metrics = [
     { label: applied ? 'Companies added' : 'Companies to add', value: result.companiesAdded },
     { label: applied ? 'Contacts added' : 'Contacts to add', value: result.contactsAdded },
+    { label: applied ? 'Contact tags updated' : 'Contact tags to update', value: result.contactsUpdated },
     { label: applied ? 'Companies updated' : 'Companies to update', value: result.companiesUpdated },
     { label: 'Existing companies matched', value: result.companiesMatched },
     { label: 'Existing contacts matched', value: result.contactsMatched },
     { label: 'Companies with notes in the file', value: result.companiesWithNotes },
   ]
-  const hasChanges = result.companiesAdded + result.companiesUpdated + result.contactsAdded > 0
+  const hasChanges = result.companiesAdded + result.companiesUpdated + result.contactsAdded + result.contactsUpdated > 0
 
   return <div className="grid gap-4">
     {result.conflictCount ? <AdminFeedback tone="warning">
@@ -117,7 +118,7 @@ export function CrmUploadForm() {
   }
 
   const canApply = result?.status === 'preview' && !result.conflictCount &&
-    result.companiesAdded + result.companiesUpdated + result.contactsAdded > 0
+    result.companiesAdded + result.companiesUpdated + result.contactsAdded + result.contactsUpdated > 0
 
   return <Card className="gap-5 px-4 py-4 sm:px-6 sm:py-6">
     <section aria-labelledby="csv-format-title" className="grid gap-3">
@@ -131,12 +132,16 @@ export function CrmUploadForm() {
       <details className="text-sm leading-6 text-muted-foreground">
         <summary className="w-fit cursor-pointer rounded-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring">Format requirements</summary>
         <p className="mt-2">
-          Include a full name, job title, and location. A blank company name uses Unknown Company.
-          Domain, LinkedIn, work email, and phone are optional. Use City, State or Region, and Country for a structured location.
+          Full name is required. Company name, job title, location, domain, LinkedIn, work email, phone, and tag are optional.
+          Leave the company name blank to import a contact without a company.
+          When providing a location, use City, State or Region, and Country for a structured location.
+          Use Tag (or Niche) for a contact label such as Real Estate. Existing CSVs without this column still work.
         </p>
         <p className="mt-2">
           For a prepared batch, add <strong>companies.csv</strong> and <strong>contacts.csv</strong> in either order.
           You can choose them one at a time.
+          Leave company_key blank for contacts without a company; companies.csv can contain just its header row.
+          Prepared contacts.csv files can include an optional tag column.
           The upload limit is 750 KB total.
         </p>
       </details>
