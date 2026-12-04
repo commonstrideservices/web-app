@@ -3,6 +3,7 @@ import { directoryQuerySchema } from '@/features/admin/directory'
 import { companyRelationships, contactAffiliations, recordIdSchema } from './model'
 
 const freshness = z.enum(['stale', 'recent']).optional().catch(undefined)
+export const noCompanyFilterValue = 'none'
 
 export const companyQuerySchema = directoryQuerySchema.extend({
   sort: z.enum(['name', 'relationship', 'industry', 'contacts', 'updated']).catch('name'),
@@ -14,7 +15,7 @@ export const companyQuerySchema = directoryQuerySchema.extend({
 
 export const contactQuerySchema = directoryQuerySchema.extend({
   sort: z.enum(['name', 'company', 'affiliation', 'email', 'updated']).catch('name'),
-  company: recordIdSchema.optional().catch(undefined),
+  company: z.union([recordIdSchema, z.literal(noCompanyFilterValue)]).optional().catch(undefined),
   affiliation: z.enum(contactAffiliations).optional().catch(undefined),
   email: z.enum(['present', 'missing']).optional().catch(undefined),
   freshness,

@@ -52,6 +52,14 @@ Run the project's lint, typecheck, and build checks before deploying. Use the pr
 
 Administrators can open **Bulk upload** from Companies or Contacts. Download the CSV template, select or drop a CSV, and preview the counts and matches before importing. Add the two prepared CSVs together or one at a time.
 
+Company is optional: leave **Company Name** blank in the template, or `company_key` blank in a prepared contact row. These contacts are saved without a company. For a prepared batch containing only unassigned contacts, keep `companies.csv` with its header row and no company rows. Apply the optional-company migration before importing these contacts.
+
+In the standard CSV template, only **Full Name** needs a value. Job Title and Location can be left blank, along with the other optional fields. Keep all template column headers in the file.
+
+Contacts have an optional **Tag** (up to 100 characters), stored in `contacts.tag`. Apply the optional-tag migration before deploying this change. The downloaded template includes Tag; Niche is accepted as an alternative header for that column. Older templates without either column still work. Prepared `contacts.csv` files can include an optional `tag` column. Repeat imports fill a missing tag on a matched contact and preserve an existing tag and other staff edits.
+
+Run the import behavior checks with `node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/crm-import.test.mjs`.
+
 Use Node.js 22.18 or newer. Set `DATABASE_URL` for the intended database and keep the prepared `companies.csv` and `contacts.csv` in the same local directory. The default command checks for existing records and reports conflicts in a read-only transaction.
 
 ```sh

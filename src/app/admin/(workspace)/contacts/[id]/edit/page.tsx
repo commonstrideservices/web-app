@@ -23,12 +23,12 @@ export default async function EditContactPage({ params, searchParams }: {
   const { record, company } = contact
   const from = directoryReturn((await searchParams).from, '/admin/contacts')
   const cancel = directoryUrl(`/admin/contacts/${record.id}`, { from })
-  const { name, email, affiliation } = record
-  const initial = { name, email, affiliation, ...contactMetadataFields(contactMetadataSchema.parse(record.metadata)) }
+  const { name, email, affiliation, tag } = record
+  const initial = { name, email, affiliation, tag, ...contactMetadataFields(contactMetadataSchema.parse(record.metadata)) }
 
   return <div className="grid gap-5">
     <RecordHeader title="Edit contact" from={cancel} backLabel="Back to contact" />
     <RecordForm key={record.updated_at} action={CrmServerAction.saveContact.bind(null, record.id, record.updated_at, from)}
-      sections={contactSections} initial={initial} company={company} cancel={cancel} submitLabel="Save contact" />
+      sections={contactSections} initial={initial} company={company ?? undefined} cancel={cancel} submitLabel="Save contact" />
   </div>
 }

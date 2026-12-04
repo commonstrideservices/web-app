@@ -44,6 +44,7 @@ function contactValues(input: ContactInput, existing: ContactMetadata = {}) {
   const socials = mergeFields(existing.socials ?? {}, { linkedIn: input.linkedIn })
   return {
     name: input.name, company_id: input.companyId, email: input.email ?? null, affiliation: input.affiliation,
+    tag: input.tag ?? null,
     metadata: mergeFields(existing, {
       preferredName: input.preferredName, jobTitle: input.jobTitle, department: input.department,
       phone: input.phone, notes: input.notes, socials: Object.keys(socials).length ? socials : undefined,

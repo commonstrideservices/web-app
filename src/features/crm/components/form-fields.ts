@@ -40,11 +40,12 @@ export function companySections(saved: { industries: string[]; countries: string
 
 export const contactSections: RecordSection[] = [
   { title: 'Contact information', fields: [
-    { name: 'companyId', label: 'Company', type: 'company', required: true },
+    { name: 'companyId', label: 'Company (optional)', type: 'company' },
     { name: 'affiliation', label: 'Affiliation', type: 'select',
       options: contactAffiliations.map((value) => ({ value, label: contactAffiliationLabels[value] })) },
     { name: 'name', label: 'Full name', required: true, max: 150 },
     { name: 'preferredName', label: 'Preferred first name', max: 100 },
+    { name: 'tag', label: 'Tag (optional)', max: 100 },
     { name: 'jobTitle', label: 'Job title', max: 150 },
     { name: 'department', label: 'Department', max: 150 },
     { name: 'email', label: 'Work email', type: 'email', max: 254 },
